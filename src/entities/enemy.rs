@@ -1,13 +1,13 @@
 use std::{collections::HashMap, time::Duration};
 
-use bevy::prelude::*;
+use bevy::{image::ImageSampler, prelude::*};
 use bevy_rapier2d::prelude::*;
 use rand::prelude::*;
 
 use crate::{
     animation::{
-        AnimState, AnimationComponent, AnimationHandles, AnimationList, AnimationListAsset,
-        EnemyAnimations, ImagesToLoad,
+        AnimState, AnimationComponent, AnimationList, AnimationListAsset, EnemyAnimations,
+        ImagesToLoad,
     },
     data::state::GameState,
     entities::player::GameStats,
@@ -76,20 +76,18 @@ fn spawn_enemy(
 ) {
     spawn_data.timer.tick(time.delta());
     if spawn_data.timer.just_finished() {
-        let mut rng = thread_rng();
+        let mut rng = rand::rng();
         let enemy_name = enemy_anims.enemies.keys().choose(&mut rng).unwrap();
         let anim = enemy_anims.enemies.get(enemy_name).unwrap();
+        let sprite = anim.get(&AnimState::Walking.to_string()).unwrap();
         commands.spawn((
-            SpriteSheetBundle {
-                texture_atlas: anim.get_handle(AnimState::Walking).unwrap(),
-                transform: Transform::from_translation(Vec3::new(
-                    gameplay_start.camera_endpos.x + 450.0,
-                    rng.gen_range(-250.0..250.0),
-                    0.,
-                ))
-                .with_scale(Vec3::splat(2.0)),
-                ..default()
-            },
+            sprite.clone(),
+            Transform::from_translation(Vec3::new(
+                gameplay_start.camera_endpos.x + 450.0,
+                rng.random_range(-250.0..250.0),
+                0.,
+            ))
+            .with_scale(Vec3::splat(2.0)),
             AnimationComponent::default(),
             Enemy::new(enemy_name),
             RigidBody::KinematicPositionBased,
@@ -113,7 +111,7 @@ fn move_enemies(
 ) {
     for (entity, enemy, mut transform, anim) in enemies.iter_mut() {
         if anim.state == AnimState::Walking {
-            transform.translation.x -= enemy.speed * time.delta_seconds();
+            transform.translation.x -= enemy.speed * time.delta_secs();
             if transform.translation.x <= camerapos.camera_endpos.x - 450.0 {
                 commands.entity(entity).despawn();
                 stats.villagers_lost += 1;
@@ -137,13 +135,13 @@ fn remove_enemies(
 
 fn react_to_collision(
     mut commands: Commands,
-    mut collision_events: EventReader<CollisionEvent>,
-    anims: Res<EnemyAnimations>,
+    mut collision_events: MessageReader<CollisionEvent>,
+    // anims: Res<EnemyAnimations>,
     mut query: Query<(
         Entity,
         &Enemy,
-        &mut Handle<TextureAtlas>,
-        &mut TextureAtlasSprite,
+        // &mut Handle<TextureAtlasLayout>,
+        &mut Sprite,
         &mut AnimationComponent,
     )>,
 ) {
@@ -158,16 +156,16 @@ fn react_to_collision(
                 } else {
                     Err(())
                 };
-                if let Ok((entity, enemy, mut handle, mut atlas, mut anim)) = enemy {
+                if let Ok((entity, _, _, mut anim)) = enemy {
                     if !anim.state.is_dying() {
                         anim.state = AnimState::Dying;
-                        atlas.index = 0;
-                        *handle = anims
-                            .enemies
-                            .get(&enemy.name)
-                            .unwrap()
-                            .get_handle(AnimState::Dying)
-                            .unwrap();
+                        anim.index = 0;
+                        // *handle = anims
+                        //     .enemies
+                        //     .get(&enemy.name)
+                        //     .unwrap()
+                        //     .get_handle(AnimState::Dying)
+                        //     .unwrap();
                         commands
                             .entity(entity)
                             .remove::<Collider>()
@@ -186,7 +184,8 @@ fn load_enemy_animations(
     asset_server: Res<AssetServer>,
     anim_assets: ResMut<Assets<AnimationListAsset>>,
     mut images_to_load: ResMut<ImagesToLoad>,
-    mut texture_atlases: ResMut<Assets<TextureAtlas>>,
+    mut texture_atlases: ResMut<Assets<TextureAtlasLayout>>,
+    mut textures: ResMut<Assets<Image>>,
     mut enemy_anims: ResMut<EnemyAnimations>,
 ) {
     if !asset_server.is_loaded_with_dependencies(&list.handle) {
@@ -194,27 +193,41 @@ fn load_enemy_animations(
     }
     let anim_list = anim_assets.get(&list.handle);
     let anim_list = anim_list.unwrap();
-    let mut anim_map: HashMap<String, AnimationHandles> = HashMap::new();
+    let mut anim_map: HashMap<String, HashMap<String, Sprite>> = HashMap::new();
     for enemy in anim_list.enemies.iter() {
-        let mut image_handles: HashMap<String, Handle<TextureAtlas>> = HashMap::new();
+        let mut image_handles: HashMap<String, Sprite> = HashMap::new();
         for name in enemy.anim_names.iter() {
+            let mut texture_atlas_builder = TextureAtlasBuilder::default();
             let texture_handle: Handle<Image> =
                 asset_server.load(format!("sprites/enemies/{0}_{1}.png", enemy.name, name));
             images_to_load.images.push(texture_handle.id());
-            let texture_atlas = TextureAtlas::from_grid(
-                texture_handle,
-                Vec2::new(anim_list.tileset.width as f32, enemy.height),
-                4,
-                1,
-                Some(Vec2::new(
-                    anim_list.tileset.padding_x as f32,
-                    anim_list.tileset.padding_y as f32,
-                )),
-                None,
+            let Some(texture) = textures.get(texture_handle.id()) else {
+                warn!(
+                    "{} did not resolve to an `Image` asset.",
+                    texture_handle.path().unwrap()
+                );
+                continue;
+            };
+            texture_atlas_builder.add_texture(Some(texture_handle.id()), texture);
+
+            let (atlas_layout, _, texture) = texture_atlas_builder.build().unwrap();
+            let texture = textures.add(texture);
+
+            let mut image = textures.get_mut(&texture).unwrap();
+            image.sampler = ImageSampler::nearest();
+
+            image_handles.insert(
+                name.clone(),
+                Sprite::from_atlas_image(
+                    texture,
+                    TextureAtlas {
+                        layout: texture_atlases.add(atlas_layout),
+                        index: 1,
+                    },
+                ),
             );
-            image_handles.insert(name.clone(), texture_atlases.add(texture_atlas));
         }
-        anim_map.insert(enemy.name.clone(), AnimationHandles::new(image_handles));
+        anim_map.insert(enemy.name.clone(), image_handles);
     }
     enemy_anims.enemies = anim_map;
     list.loaded_enemies = true;

@@ -6,6 +6,7 @@ mod entities;
 
 use crate::entities::enemy;
 use animation::{AnimationList, AnimationLoadPlugin};
+use bevy::sprite::Text2dShadow;
 use bevy::{asset::AssetMetaCheck, prelude::*, window::WindowTheme};
 use bevy_rapier2d::prelude::*;
 use data::state::GameState;
@@ -39,14 +40,13 @@ impl Default for GameplayStart {
 
 fn main() {
     App::new()
-        .insert_resource(AssetMetaCheck::Never)
         .insert_resource(GameplayStart::default())
         .add_plugins((
             DefaultPlugins
                 .set(WindowPlugin {
                     primary_window: Some(Window {
                         title: "Hold The Line".into(),
-                        resolution: (800.0, 600.0).into(),
+                        resolution: (800, 600).into(),
                         resizable: false,
                         window_theme: Some(WindowTheme::Dark),
                         enabled_buttons: bevy::window::EnabledButtons {
@@ -57,15 +57,21 @@ fn main() {
                     }),
                     ..default()
                 })
+                .set(AssetPlugin {
+                    meta_check: AssetMetaCheck::Never,
+                    ..default()
+                })
                 .set(ImagePlugin::default_nearest()),
             PlayerPlugin,
             EnemySpawnPlugin,
             AnimationLoadPlugin,
+        ))
+        .add_plugins((
             RapierPhysicsPlugin::<NoUserData>::pixels_per_meter(100.0),
             #[cfg(debug_assertions)]
             RapierDebugRenderPlugin::default(),
         ))
-        .add_state::<GameState>()
+        .init_state::<GameState>()
         .add_systems(Startup, setup)
         .add_systems(
             Update,
@@ -82,40 +88,37 @@ fn main() {
 
 fn remove_text(mut commands: Commands, query: Query<Entity, With<Text>>) {
     for entity in query.iter() {
-        commands.entity(entity).despawn_recursive();
+        commands.entity(entity).despawn();
     }
 }
 
 fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
-    commands.spawn(Camera2dBundle {
-        transform: Transform::from_translation(Vec3::new(-500.0, 0.0, 100.0)),
-        ..default()
-    });
+    commands.spawn((
+        Camera2d,
+        Transform::from_translation(Vec3::new(-500.0, 0.0, 100.0)),
+    ));
 
-    commands.spawn(Text2dBundle {
-        text: Text::from_section(
-            "Hold The Line",
-            TextStyle {
-                font: asset_server.load("fonts/plop.ttf"),
-                font_size: 99.0,
-                color: Color::rgb(1.0, 1.0, 0.0),
-            },
-        )
-        .with_alignment(TextAlignment::Center),
-        transform: Transform::from_translation(Vec3::new(-500.0, 200.0, 0.0)),
+    let font = asset_server.load("fonts/plop.ttf");
+    let text_font = TextFont {
+        font: font.clone().into(),
+        font_size: FontSize::Px(99.0),
         ..default()
-    });
-    commands.spawn(SpriteBundle {
-        texture: asset_server.load("sprites/map/map.png"),
-        transform: Transform::from_scale(Vec3::new(1.25, 1.25, 1.0))
-            .with_translation(Vec3::new(0.0, 0.0, -1.0)),
-        ..default()
-    });
+    };
+
+    commands.spawn((
+        Text2d::new("Hold The Line"),
+        text_font.clone(),
+        TextLayout::justify(Justify::Center),
+        Text2dShadow::default(),
+        Transform::from_translation(Vec3::new(-500.0, 200.0, 0.0)),
+    ));
+
+    commands.spawn(Sprite::from_image(asset_server.load("sprites/map/map.png")));
 }
 
 fn remove_enemies(mut commands: Commands, query: Query<Entity, With<enemy::Enemy>>) {
     for entity in query.iter() {
-        commands.entity(entity).despawn_recursive();
+        commands.entity(entity).despawn();
     }
 }
 
@@ -129,7 +132,7 @@ fn transition_to_gameplay(
 ) {
     if !gameplay_start.camera_inplace {
         for (_, mut transform) in camera.iter_mut() {
-            transform.translation.x += 200.0 * time.delta_seconds();
+            transform.translation.x += 200.0 * time.delta_secs();
             if transform.translation.x >= gameplay_start.camera_endpos.x {
                 gameplay_start.camera_inplace = true;
             }
@@ -141,7 +144,7 @@ fn transition_to_gameplay(
 }
 
 fn main_menu_input(
-    input: Res<Input<KeyCode>>,
+    input: Res<ButtonInput<KeyCode>>,
     game_state: Res<State<GameState>>,
     mut next_game_state: ResMut<NextState<GameState>>,
 ) {

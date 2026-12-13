@@ -1,8 +1,8 @@
-use std::{collections::HashMap, time::Duration};
-
-use crate::data::{json::*, state::GameState};
+use crate::data::state::GameState;
 use bevy::prelude::*;
+use bevy_common_assets::json::JsonAssetPlugin;
 use serde::Deserialize;
+use std::{collections::HashMap, time::Duration};
 
 pub struct AnimationLoadPlugin;
 
@@ -94,24 +94,24 @@ impl ToString for AnimState {
 
 #[derive(Default)]
 pub struct AnimationHandles {
-    handles: HashMap<String, Handle<TextureAtlas>>,
+    handles: HashMap<String, HashMap<String, Sprite>>,
 }
 
 impl AnimationHandles {
-    pub fn new(handles: HashMap<String, Handle<TextureAtlas>>) -> Self {
+    pub fn new(handles: HashMap<String, HashMap<String, Sprite>>) -> Self {
         Self { handles }
     }
 
-    pub fn get_handle(&self, state: AnimState) -> Option<Handle<TextureAtlas>> {
+    pub fn get_handle(&self, state: AnimState) -> Option<HashMap<String, Sprite>> {
         if state.should_anim() {
-            Some(self.handles.get(&state.to_string()).unwrap().clone())
+            Some(self.handles.get(&state.to_string()).unwrap().to_owned())
         } else {
             None
         }
     }
 
-    pub fn add_handle(&mut self, key: String, handle: Handle<TextureAtlas>) {
-        self.handles.insert(key, handle);
+    pub fn add_handle(&mut self, key: String, sprite: HashMap<String, Sprite>) {
+        self.handles.insert(key, sprite);
     }
 }
 
@@ -125,6 +125,7 @@ pub struct AnimationComponent {
     pub max_flashes: usize,
     pub flash_count: usize,
     pub state: AnimState,
+    pub index: usize,
 }
 
 impl AnimationComponent {
@@ -147,6 +148,7 @@ impl Default for AnimationComponent {
             max_flashes: 6,
             flash_count: 0,
             state: AnimState::default(),
+            index: 0,
         }
     }
 }
@@ -158,21 +160,20 @@ pub struct ImagesToLoad {
 
 #[derive(Resource, Default)]
 pub struct EnemyAnimations {
-    pub enemies: HashMap<String, AnimationHandles>,
+    pub enemies: HashMap<String, HashMap<String, Sprite>>,
 }
 
 #[derive(Resource, Default)]
 pub struct PlayerAnimation {
     pub loaded: bool,
-    pub anims: AnimationHandles,
+    pub anims: HashMap<String, Sprite>,
 }
 
 impl Plugin for AnimationLoadPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(JsonPlugin::<AnimationListAsset> {
-            extensions: vec!["animinfo.json"],
-            ..default()
-        })
+        app.add_plugins(JsonAssetPlugin::<AnimationListAsset>::new(&[
+            "animinfo.json",
+        ]))
         .init_resource::<AnimationList>()
         .init_resource::<EnemyAnimations>()
         .init_resource::<PlayerAnimation>()
@@ -207,14 +208,11 @@ fn stop_waiting(
     }
 }
 
-fn animate_sprite(
-    time: Res<Time>,
-    mut query: Query<(&mut TextureAtlasSprite, &mut AnimationComponent)>,
-) {
-    for (mut sprite, mut anim) in &mut query {
+fn animate_sprite(time: Res<Time>, mut query: Query<(&mut Sprite, &mut AnimationComponent)>) {
+    for (_, mut anim) in &mut query {
         if anim.state.should_anim() {
             anim.timer.tick(time.delta());
-            if anim.state == AnimState::Dying && sprite.index == anim.last {
+            if anim.state == AnimState::Dying && anim.index == anim.last {
                 anim.dying_timer.tick(time.delta());
                 if anim.dying_timer.just_finished() {
                     anim.state = AnimState::Flashing;
@@ -222,10 +220,10 @@ fn animate_sprite(
                 continue;
             }
             if anim.timer.just_finished() {
-                sprite.index = if sprite.index == anim.last {
+                anim.index = if anim.index == anim.last {
                     anim.first
                 } else {
-                    sprite.index + 1
+                    anim.index + 1
                 };
             }
         }
@@ -252,7 +250,7 @@ fn flash_sprite(time: Res<Time>, mut query: Query<(&mut AnimationComponent, &mut
 }
 
 fn wait_for_assets_to_load(
-    mut events: EventReader<AssetEvent<Image>>,
+    mut events: MessageReader<AssetEvent<Image>>,
     mut images_to_load: ResMut<ImagesToLoad>,
     anim_list: Res<AnimationList>,
     state: Res<State<GameState>>,
@@ -261,7 +259,7 @@ fn wait_for_assets_to_load(
     if anim_list.is_loaded() {
         for event in events.read() {
             if let AssetEvent::LoadedWithDependencies { id } = event {
-                if images_to_load.images.contains(id) {
+                if images_to_load.images.contains(id.into()) {
                     images_to_load.images.retain(|x| x != id);
                 }
             }
