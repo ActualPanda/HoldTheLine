@@ -1,0 +1,67 @@
+{
+    "tileset": {
+        "width": 16,
+        "height": 16,
+        "padding_x": 0,
+        "padding_y": 0
+    },
+    "enemies": [
+        {
+            "name": "demon",
+            "anim_names": [
+                "walk",
+                "die"
+            ],
+            "height": 16
+        },
+        {
+            "name": "skeleton",
+            "anim_names": [
+                "walk",
+                "die"
+            ],
+            "height": 16
+        },
+        {
+            "name": "dragon",
+            "anim_names": [
+                "walk",
+                "die"
+            ],
+            "height": 18
+        },
+        {
+            "name": "devil",
+            "anim_names": [
+                "walk",
+                "die"
+            ],
+            "height": 19
+        },
+        {
+            "name": "ghost",
+            "anim_names": [
+                "walk",
+                "die"
+            ],
+            "height": 16
+        },
+        {
+            "name": "goblin",
+            "anim_names": [
+                "walk",
+                "die"
+            ],
+            "height": 16
+        }
+    ],
+    "player": {
+        "name": "player",
+        "anim_names": [
+            "walk",
+            "hurt",
+            "die",
+            "idle"
+        ]
+    }
+}
