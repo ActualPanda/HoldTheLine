@@ -6,7 +6,7 @@ mod entities;
 
 use crate::animation::AnimationHandle;
 use crate::entities::enemy;
-use animation::{AnimationList, AnimationLoadPlugin};
+use animation::AnimationLoadPlugin;
 use bevy::asset::LoadedFolder;
 use bevy::{asset::AssetMetaCheck, prelude::*, window::WindowTheme};
 use bevy_rapier2d::prelude::*;
@@ -147,7 +147,6 @@ fn remove_enemies(mut commands: Commands, query: Query<Entity, With<enemy::Enemy
 fn transition_to_gameplay(
     time: Res<Time>,
     state: Res<State<GameState>>,
-    list: Res<AnimationList>,
     mut gameplay_start: ResMut<GameplayStart>,
     mut next_state: ResMut<NextState<GameState>>,
     mut camera: Query<(&Camera2d, &mut Transform)>,
@@ -160,7 +159,7 @@ fn transition_to_gameplay(
             }
         }
     }
-    if gameplay_start.can_start() && list.is_loaded() {
+    if gameplay_start.can_start() {
         next_state.set(state.transition());
     }
 }

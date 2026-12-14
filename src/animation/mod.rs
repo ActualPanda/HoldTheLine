@@ -6,6 +6,7 @@ use std::{collections::HashMap, time::Duration};
 
 pub struct AnimationLoadPlugin;
 
+#[allow(dead_code)]
 #[derive(Asset, TypePath, Debug, Deserialize, Default)]
 pub struct TilesetData {
     pub width: i32,
@@ -14,6 +15,7 @@ pub struct TilesetData {
     pub padding_y: i32,
 }
 
+#[allow(dead_code)]
 #[derive(Asset, TypePath, Debug, Deserialize, Default)]
 pub struct EnemyAnimationEntry {
     pub name: String,
@@ -21,12 +23,14 @@ pub struct EnemyAnimationEntry {
     pub height: f32,
 }
 
+#[allow(dead_code)]
 #[derive(Asset, TypePath, Debug, Deserialize, Default)]
 pub struct PlayerAnimationEntry {
     pub name: String,
     pub anim_names: Vec<String>,
 }
 
+#[allow(dead_code)]
 #[derive(Asset, TypePath, Debug, Deserialize, Default)]
 pub struct AnimationListAsset {
     pub tileset: TilesetData,
@@ -35,20 +39,7 @@ pub struct AnimationListAsset {
 }
 
 #[derive(Resource, Default)]
-pub struct AnimationList {
-    pub handle: Handle<AnimationListAsset>,
-    pub loaded_enemies: bool,
-    pub loaded_players: bool,
-}
-
-#[derive(Resource, Default)]
 pub struct AnimationHandle(pub Handle<AnimationListAsset>);
-
-impl AnimationList {
-    pub fn is_loaded(&self) -> bool {
-        self.loaded_enemies && self.loaded_players
-    }
-}
 
 #[allow(dead_code)]
 #[derive(Default, Clone, Copy, PartialEq)]
@@ -134,11 +125,6 @@ impl Default for AnimationComponent {
 }
 
 #[derive(Resource, Default)]
-pub struct ImagesToLoad {
-    pub images: Vec<AssetId<Image>>,
-}
-
-#[derive(Resource, Default)]
 pub struct EnemyAnimations {
     pub enemies: HashMap<String, HashMap<String, Sprite>>,
 }
@@ -154,14 +140,8 @@ impl Plugin for AnimationLoadPlugin {
         app.add_plugins(JsonAssetPlugin::<AnimationListAsset>::new(&[
             "animinfo.json",
         ]))
-        .init_resource::<AnimationList>()
         .init_resource::<EnemyAnimations>()
         .init_resource::<PlayerAnimation>()
-        .init_resource::<ImagesToLoad>()
-        .add_systems(
-            Update,
-            wait_for_assets_to_load.run_if(in_state(GameState::Loading)),
-        )
         .add_systems(
             Update,
             (animate_sprite, flash_sprite).run_if(not(in_state(GameState::Pause))),
@@ -208,27 +188,6 @@ fn flash_sprite(time: Res<Time>, mut query: Query<(&mut AnimationComponent, &mut
                     anim.state = AnimState::Dead;
                 }
             }
-        }
-    }
-}
-
-fn wait_for_assets_to_load(
-    mut events: MessageReader<AssetEvent<Image>>,
-    mut images_to_load: ResMut<ImagesToLoad>,
-    anim_list: Res<AnimationList>,
-    state: Res<State<GameState>>,
-    mut next_state: ResMut<NextState<GameState>>,
-) {
-    if anim_list.is_loaded() {
-        for event in events.read() {
-            if let AssetEvent::LoadedWithDependencies { id } = event {
-                if images_to_load.images.contains(id.into()) {
-                    images_to_load.images.retain(|x| x != id);
-                }
-            }
-        }
-        if images_to_load.images.is_empty() {
-            next_state.set(state.transition());
         }
     }
 }

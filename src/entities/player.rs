@@ -1,13 +1,12 @@
 use std::time::Duration;
 
-use bevy::{gltf::gltf::json::extensions::asset, image::ImageSampler, prelude::*};
+use bevy::prelude::*;
 use bevy_rapier2d::prelude::*;
 
 use crate::{
     GameplayStart,
     animation::{
-        AnimState, AnimationComponent, AnimationHandle, AnimationList, AnimationListAsset,
-        ImagesToLoad, PlayerAnimation,
+        AnimState, AnimationComponent, AnimationHandle, AnimationListAsset, PlayerAnimation,
     },
     data::state::GameState,
 };
@@ -468,8 +467,19 @@ fn load_player_animations(
     for name in player.anim_names.iter() {
         let image_handle: Handle<Image> =
             asset_server.load(format!("sprites/player/hero_{0}.png", name));
-        warn!("{}", format!("sprites/player/hero_{0}.png", name));
-        let layout = TextureAtlasLayout::from_grid(UVec2::splat(16), 4, 1, None, None);
+        let layout = TextureAtlasLayout::from_grid(
+            UVec2::new(
+                anim_list.tileset.width as u32,
+                anim_list.tileset.height as u32,
+            ),
+            4,
+            1,
+            Some(UVec2::new(
+                anim_list.tileset.padding_y as u32,
+                anim_list.tileset.padding_x as u32,
+            )),
+            None,
+        );
         let texture_atlas_layout = texture_atlases.add(layout);
 
         player_anim.anims.insert(

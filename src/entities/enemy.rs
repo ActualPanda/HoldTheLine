@@ -1,14 +1,13 @@
 use std::{collections::HashMap, time::Duration};
 
-use bevy::{image::ImageSampler, prelude::*};
+use bevy::prelude::*;
 use bevy_rapier2d::prelude::*;
 use rand::prelude::*;
 
 use crate::{
     GameplayStart,
     animation::{
-        AnimState, AnimationComponent, AnimationList, AnimationListAsset, EnemyAnimations,
-        ImagesToLoad,
+        AnimState, AnimationComponent, AnimationHandle, AnimationListAsset, EnemyAnimations,
     },
     data::state::GameState,
     entities::player::GameStats,
@@ -175,55 +174,47 @@ fn react_to_collision(
 }
 
 fn load_enemy_animations(
-    mut list: ResMut<AnimationList>,
+    anim_assets: Res<AnimationHandle>,
+    anim_data: Res<Assets<AnimationListAsset>>,
     asset_server: Res<AssetServer>,
-    anim_assets: ResMut<Assets<AnimationListAsset>>,
-    mut images_to_load: ResMut<ImagesToLoad>,
     mut texture_atlases: ResMut<Assets<TextureAtlasLayout>>,
-    mut textures: ResMut<Assets<Image>>,
     mut enemy_anims: ResMut<EnemyAnimations>,
 ) {
-    if !asset_server.is_loaded_with_dependencies(&list.handle) {
-        return;
-    }
-    let anim_list = anim_assets.get(&list.handle);
-    let anim_list = anim_list.unwrap();
+    let anim_list = anim_data.get(anim_assets.0.id()).unwrap();
     let mut anim_map: HashMap<String, HashMap<String, Sprite>> = HashMap::new();
     for enemy in anim_list.enemies.iter() {
         let mut image_handles: HashMap<String, Sprite> = HashMap::new();
         for name in enemy.anim_names.iter() {
-            let mut texture_atlas_builder = TextureAtlasBuilder::default();
-            let texture_handle: Handle<Image> =
+            let image_handle: Handle<Image> =
                 asset_server.load(format!("sprites/enemies/{0}_{1}.png", enemy.name, name));
-            images_to_load.images.push(texture_handle.id());
-            let Some(texture) = textures.get(texture_handle.id()) else {
-                warn!(
-                    "{} did not resolve to an `Image` asset.",
-                    texture_handle.path().unwrap()
-                );
-                continue;
-            };
-            texture_atlas_builder.add_texture(Some(texture_handle.id()), texture);
-
-            let (atlas_layout, _, texture) = texture_atlas_builder.build().unwrap();
-            let texture = textures.add(texture);
-
-            let mut image = textures.get_mut(&texture).unwrap();
-            image.sampler = ImageSampler::nearest();
+            let layout = TextureAtlasLayout::from_grid(
+                UVec2::new(
+                    anim_list.tileset.width as u32,
+                    anim_list.tileset.height as u32,
+                ),
+                4,
+                1,
+                Some(UVec2::new(
+                    anim_list.tileset.padding_y as u32,
+                    anim_list.tileset.padding_x as u32,
+                )),
+                None,
+            );
+            let texture_atlas_layout = texture_atlases.add(layout);
 
             image_handles.insert(
                 name.clone(),
-                Sprite::from_atlas_image(
-                    texture,
-                    TextureAtlas {
-                        layout: texture_atlases.add(atlas_layout),
+                Sprite {
+                    image: image_handle.clone(),
+                    texture_atlas: Some(TextureAtlas {
+                        layout: texture_atlas_layout.clone(),
                         index: 1,
-                    },
-                ),
+                    }),
+                    ..default()
+                },
             );
         }
         anim_map.insert(enemy.name.clone(), image_handles);
     }
     enemy_anims.enemies = anim_map;
-    list.loaded_enemies = true;
 }
