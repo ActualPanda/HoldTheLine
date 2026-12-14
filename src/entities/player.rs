@@ -67,9 +67,7 @@ impl Default for PlayerAttack {
 }
 
 #[derive(Resource, Default)]
-pub struct PlayerAttackSprite {
-    pub sprite: Handle<Image>,
-}
+pub struct PlayerAttackSprite(Handle<Image>);
 
 pub struct PlayerPlugin;
 
@@ -88,7 +86,6 @@ impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PlayerLoaded>()
             .insert_resource(PlayerAttackTimer::default())
-            .insert_resource(PlayerAttackSprite::default())
             .insert_resource(PlayerPhysicsAttached(false))
             .insert_resource(GameStats::default())
             .insert_resource(PlayerData::default())
@@ -193,13 +190,15 @@ fn player_dies(
 ) {
     if let Ok((entity, mut sprite, mut anim, _)) = player.single_mut() {
         if matches!(anim.state, AnimState::Walking | AnimState::Idle) {
-            anim.state = AnimState::Dying;
-            anim.index = 0;
-            *sprite = player_anim
-                .anims
-                .get(&anim.state.to_string())
-                .unwrap()
-                .clone();
+            if let Some(atlas) = &mut sprite.texture_atlas {
+                anim.state = AnimState::Dying;
+                atlas.index = 0;
+                *sprite = player_anim
+                    .anims
+                    .get(&anim.state.to_string())
+                    .unwrap()
+                    .clone();
+            }
         } else if matches!(anim.state, AnimState::Dead) {
             command.entity(entity).despawn();
         }
@@ -210,6 +209,7 @@ fn setup(
     mut commands: Commands,
     mut player_loaded: ResMut<PlayerLoaded>,
     player_anim: Res<PlayerAnimation>,
+    asset_server: Res<AssetServer>,
 ) {
     if player_loaded.loaded || !player_anim.loaded {
         return;
@@ -224,6 +224,9 @@ fn setup(
             .with_scale(Vec3::splat(2.0)),
         AnimationComponent::new(AnimState::Idle),
         PlayerDirection::None,
+    ));
+    commands.spawn(PlayerAttackSprite(
+        asset_server.load("sprites/other/player_attack.png"),
     ));
     player_loaded.loaded = true;
 }
@@ -285,14 +288,10 @@ fn slide_in_player(
 
 fn move_player(
     time: Res<Time>,
-    player_anim: Res<PlayerAnimation>,
     mut player_data: ResMut<PlayerData>,
     mut player_pos: Query<(&PlayerDirection, &mut Transform)>,
 ) {
-    if !player_anim.loaded {
-        return;
-    }
-    for (dir, mut transform) in &mut player_pos {
+    if let Ok((dir, mut transform)) = player_pos.single_mut() {
         match *dir {
             PlayerDirection::Up => transform.translation.y += 250.0 * time.delta_secs(),
             PlayerDirection::Down => transform.translation.y -= 250.0 * time.delta_secs(),
@@ -313,23 +312,25 @@ fn change_player_anim(
         return;
     }
     if let Ok((dir, mut sprite, mut anim)) = player.single_mut() {
-        if anim.index == anim.last {
-            match *dir {
-                PlayerDirection::Up | PlayerDirection::Down => {
-                    anim.state = AnimState::Walking;
-                    *sprite = player_anim
-                        .anims
-                        .get(&anim.state.to_string())
-                        .unwrap()
-                        .clone();
-                }
-                _ => {
-                    anim.state = AnimState::Idle;
-                    *sprite = player_anim
-                        .anims
-                        .get(&anim.state.to_string())
-                        .unwrap()
-                        .clone();
+        if let Some(atlas) = &mut sprite.texture_atlas {
+            if atlas.index == anim.last {
+                match *dir {
+                    PlayerDirection::Up | PlayerDirection::Down => {
+                        anim.state = AnimState::Walking;
+                        *sprite = player_anim
+                            .anims
+                            .get(&anim.state.to_string())
+                            .unwrap()
+                            .clone();
+                    }
+                    _ => {
+                        anim.state = AnimState::Idle;
+                        *sprite = player_anim
+                            .anims
+                            .get(&anim.state.to_string())
+                            .unwrap()
+                            .clone();
+                    }
                 }
             }
         }
@@ -350,8 +351,7 @@ fn handle_input(
     mut player_attack_timer: ResMut<PlayerAttackTimer>,
     mut player: Query<(&mut PlayerDirection, &Transform)>,
 ) {
-    let query = player.single_mut();
-    if let Ok((mut dir, transform)) = query {
+    if let Ok((mut dir, transform)) = player.single_mut() {
         if input.pressed(KeyCode::KeyW) {
             *dir = PlayerDirection::Up
         } else if input.pressed(KeyCode::KeyS) {
@@ -364,7 +364,7 @@ fn handle_input(
             player_attack_timer.attacked = true;
             player_attack_timer.timer.reset();
             commands.spawn((
-                Sprite::from_image(player_attack.sprite.clone()),
+                Sprite::from_image(player_attack.0.clone()),
                 Transform::from_translation(Vec3::new(
                     transform.translation.x + 5.0,
                     transform.translation.y,

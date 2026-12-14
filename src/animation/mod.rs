@@ -96,7 +96,6 @@ pub struct AnimationComponent {
     pub max_flashes: usize,
     pub flash_count: usize,
     pub state: AnimState,
-    pub index: usize,
 }
 
 impl AnimationComponent {
@@ -114,12 +113,11 @@ impl Default for AnimationComponent {
             first: 0,
             last: 3,
             timer: Timer::new(Duration::from_secs_f32(0.1), TimerMode::Repeating),
-            dying_timer: Timer::new(Duration::from_secs_f32(0.5), TimerMode::Repeating),
+            dying_timer: Timer::new(Duration::from_secs_f32(0.5), TimerMode::Once),
             flashing_timer: Timer::new(Duration::from_secs_f32(0.2), TimerMode::Repeating),
             max_flashes: 6,
             flash_count: 0,
             state: AnimState::default(),
-            index: 0,
         }
     }
 }
@@ -137,31 +135,29 @@ pub struct PlayerAnimation {
 
 impl Plugin for AnimationLoadPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(JsonAssetPlugin::<AnimationListAsset>::new(&[
-            "animinfo.json",
-        ]))
-        .init_resource::<EnemyAnimations>()
-        .init_resource::<PlayerAnimation>()
-        .add_systems(
-            Update,
-            (animate_sprite, flash_sprite).run_if(not(in_state(GameState::Pause))),
-        );
+        app.add_plugins(JsonAssetPlugin::<AnimationListAsset>::new(&[]))
+            .init_resource::<EnemyAnimations>()
+            .init_resource::<PlayerAnimation>()
+            .add_systems(
+                Update,
+                (animate_sprite, flash_sprite).run_if(not(in_state(GameState::Pause))),
+            );
     }
 }
 
 fn animate_sprite(time: Res<Time>, mut query: Query<(&mut Sprite, &mut AnimationComponent)>) {
     for (mut sprite, mut anim) in &mut query {
         if anim.state.should_anim() {
-            anim.timer.tick(time.delta());
-            if anim.state == AnimState::Dying && anim.index == anim.last {
-                anim.dying_timer.tick(time.delta());
-                if anim.dying_timer.just_finished() {
-                    anim.state = AnimState::Flashing;
+            if let Some(atlas) = &mut sprite.texture_atlas {
+                if anim.state == AnimState::Dying && atlas.index == anim.last {
+                    anim.dying_timer.tick(time.delta());
+                    if anim.dying_timer.just_finished() {
+                        anim.state = AnimState::Flashing;
+                    }
+                    continue;
                 }
-                continue;
-            }
-            if anim.timer.just_finished() {
-                if let Some(atlas) = &mut sprite.texture_atlas {
+                anim.timer.tick(time.delta());
+                if anim.timer.just_finished() {
                     atlas.index = if atlas.index == anim.last {
                         anim.first
                     } else {

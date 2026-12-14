@@ -150,22 +150,24 @@ fn react_to_collision(
                     Err(())
                 };
                 if let Ok((entity, enemy, mut sprite, mut anim)) = enemy {
-                    if !anim.state.is_dying() {
-                        anim.state = AnimState::Dying;
-                        anim.index = 0;
-                        *sprite = anims
-                            .enemies
-                            .get(&enemy.name)
-                            .unwrap()
-                            .get(&AnimState::Dying.to_string())
-                            .unwrap()
-                            .clone();
-                        commands
-                            .entity(entity)
-                            .remove::<Collider>()
-                            .remove::<ActiveCollisionTypes>()
-                            .remove::<ActiveEvents>()
-                            .remove::<CollisionGroups>();
+                    if let Some(atlas) = &mut sprite.texture_atlas {
+                        if !anim.state.is_dying() {
+                            anim.state = AnimState::Dying;
+                            atlas.index = 0;
+                            *sprite = anims
+                                .enemies
+                                .get(&enemy.name)
+                                .unwrap()
+                                .get(&AnimState::Dying.to_string())
+                                .unwrap()
+                                .clone();
+                            commands
+                                .entity(entity)
+                                .remove::<Collider>()
+                                .remove::<ActiveCollisionTypes>()
+                                .remove::<ActiveEvents>()
+                                .remove::<CollisionGroups>();
+                        }
                     }
                 }
             }
