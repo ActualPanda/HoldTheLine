@@ -135,13 +135,15 @@ pub struct PlayerAnimation {
 
 impl Plugin for AnimationLoadPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(JsonAssetPlugin::<AnimationListAsset>::new(&[]))
-            .init_resource::<EnemyAnimations>()
-            .init_resource::<PlayerAnimation>()
-            .add_systems(
-                Update,
-                (animate_sprite, flash_sprite).run_if(not(in_state(GameState::Pause))),
-            );
+        app.add_plugins(JsonAssetPlugin::<AnimationListAsset>::new(&[
+            "animinfo.json",
+        ]))
+        .init_resource::<EnemyAnimations>()
+        .init_resource::<PlayerAnimation>()
+        .add_systems(
+            Update,
+            (animate_sprite, flash_sprite).run_if(not(in_state(GameState::Pause))),
+        );
     }
 }
 
