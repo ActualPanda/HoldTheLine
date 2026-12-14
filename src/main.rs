@@ -8,7 +8,6 @@ use crate::animation::AnimationHandle;
 use crate::entities::enemy;
 use animation::{AnimationList, AnimationLoadPlugin};
 use bevy::asset::LoadedFolder;
-use bevy::sprite::Text2dShadow;
 use bevy::{asset::AssetMetaCheck, prelude::*, window::WindowTheme};
 use bevy_rapier2d::prelude::*;
 use data::state::GameState;
@@ -105,7 +104,7 @@ fn check_loaded(
     }
 }
 
-fn remove_text(mut commands: Commands, query: Query<Entity, With<Text>>) {
+fn remove_text(mut commands: Commands, query: Query<Entity, With<Text2d>>) {
     for entity in query.iter() {
         commands.entity(entity).despawn();
     }
