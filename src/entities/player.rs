@@ -124,9 +124,9 @@ impl Plugin for PlayerPlugin {
 struct EntitiesText;
 
 fn spawn_text(
-    mut commands: Commands,
-    asset_server: Res<AssetServer>,
-    player_data: Res<PlayerData>,
+    mut _commands: Commands,
+    _asset_server: Res<AssetServer>,
+    _player_data: Res<PlayerData>,
 ) {
     // commands.spawn((
     //     TextBundle {
@@ -155,9 +155,9 @@ fn spawn_text(
 }
 
 fn update_text(
-    asset_server: Res<AssetServer>,
-    player_data: Res<PlayerData>,
-    mut query: Query<(&mut Text, &EntitiesText)>,
+    _asset_server: Res<AssetServer>,
+    _player_data: Res<PlayerData>,
+    mut _query: Query<(&mut Text, &EntitiesText)>,
 ) {
     // for (mut text, _) in &mut query {
     //     *text = Text::from_sections([
