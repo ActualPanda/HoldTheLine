@@ -73,16 +73,20 @@ impl AnimState {
     }
 }
 
-impl ToString for AnimState {
-    fn to_string(&self) -> String {
-        match self {
-            AnimState::Walking => "walk".to_string(),
-            AnimState::Idle => "idle".to_string(),
-            AnimState::Dying => "die".to_string(),
-            AnimState::Hurting => "hurt".to_string(),
-            AnimState::Flashing => "flash".to_string(),
-            AnimState::Dead => "dead".to_string(),
-        }
+impl std::fmt::Display for AnimState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                AnimState::Walking => "walk".to_string(),
+                AnimState::Idle => "idle".to_string(),
+                AnimState::Dying => "die".to_string(),
+                AnimState::Hurting => "hurt".to_string(),
+                AnimState::Flashing => "flash".to_string(),
+                AnimState::Dead => "dead".to_string(),
+            }
+        )
     }
 }
 
@@ -149,23 +153,23 @@ impl Plugin for AnimationLoadPlugin {
 
 fn animate_sprite(time: Res<Time>, mut query: Query<(&mut Sprite, &mut AnimationComponent)>) {
     for (mut sprite, mut anim) in &mut query {
-        if anim.state.should_anim() {
-            if let Some(atlas) = &mut sprite.texture_atlas {
-                if anim.state == AnimState::Dying && atlas.index == anim.last {
-                    anim.dying_timer.tick(time.delta());
-                    if anim.dying_timer.just_finished() {
-                        anim.state = AnimState::Flashing;
-                    }
-                    continue;
+        if anim.state.should_anim()
+            && let Some(atlas) = &mut sprite.texture_atlas
+        {
+            if anim.state == AnimState::Dying && atlas.index == anim.last {
+                anim.dying_timer.tick(time.delta());
+                if anim.dying_timer.just_finished() {
+                    anim.state = AnimState::Flashing;
                 }
-                anim.timer.tick(time.delta());
-                if anim.timer.just_finished() {
-                    atlas.index = if atlas.index == anim.last {
-                        anim.first
-                    } else {
-                        atlas.index + 1
-                    };
-                }
+                continue;
+            }
+            anim.timer.tick(time.delta());
+            if anim.timer.just_finished() {
+                atlas.index = if atlas.index == anim.last {
+                    anim.first
+                } else {
+                    atlas.index + 1
+                };
             }
         }
     }

@@ -139,37 +139,36 @@ fn react_to_collision(
     mut query: Query<(Entity, &Enemy, &mut Sprite, &mut AnimationComponent)>,
 ) {
     for event in collision_events.read() {
-        if let CollisionEvent::Started(a, b, flags) = event {
-            if flags.bits() & 0b01 == 0b01 {
-                // player attack enemy
-                let enemy = if let Ok(result) = query.get_mut(*a) {
-                    Ok(result)
-                } else if let Ok(result) = query.get_mut(*b) {
-                    Ok(result)
-                } else {
-                    Err(())
-                };
-                if let Ok((entity, enemy, mut sprite, mut anim)) = enemy {
-                    if let Some(atlas) = &mut sprite.texture_atlas {
-                        if !anim.state.is_dying() {
-                            anim.state = AnimState::Dying;
-                            atlas.index = 0;
-                            *sprite = anims
-                                .enemies
-                                .get(&enemy.name)
-                                .unwrap()
-                                .get(&AnimState::Dying.to_string())
-                                .unwrap()
-                                .clone();
-                            commands
-                                .entity(entity)
-                                .remove::<Collider>()
-                                .remove::<ActiveCollisionTypes>()
-                                .remove::<ActiveEvents>()
-                                .remove::<CollisionGroups>();
-                        }
-                    }
-                }
+        if let CollisionEvent::Started(a, b, flags) = event
+            && flags.bits() & 0b01 == 0b01
+        {
+            // player attack enemy
+            let enemy = if let Ok(result) = query.get_mut(*a) {
+                Ok(result)
+            } else if let Ok(result) = query.get_mut(*b) {
+                Ok(result)
+            } else {
+                Err(())
+            };
+            if let Ok((entity, enemy, mut sprite, mut anim)) = enemy
+                && let Some(atlas) = &mut sprite.texture_atlas
+                && !anim.state.is_dying()
+            {
+                anim.state = AnimState::Dying;
+                atlas.index = 0;
+                *sprite = anims
+                    .enemies
+                    .get(&enemy.name)
+                    .unwrap()
+                    .get(&AnimState::Dying.to_string())
+                    .unwrap()
+                    .clone();
+                commands
+                    .entity(entity)
+                    .remove::<Collider>()
+                    .remove::<ActiveCollisionTypes>()
+                    .remove::<ActiveEvents>()
+                    .remove::<CollisionGroups>();
             }
         }
     }

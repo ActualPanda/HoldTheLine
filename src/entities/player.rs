@@ -262,26 +262,26 @@ fn slide_in_player(
         &mut AnimationComponent,
     )>,
 ) {
-    if !gameplay_start.play_inplace || !player_anim.loaded {
-        if let Ok((_, mut player_transform, mut sprite, mut anim)) = player.single_mut() {
-            if anim.state == AnimState::Idle {
-                anim.state = AnimState::Walking;
-                *sprite = player_anim
-                    .anims
-                    .get(&anim.state.to_string())
-                    .unwrap()
-                    .clone();
-            }
-            player_transform.translation.x += 200.0 * time.delta_secs();
-            if player_transform.translation.x >= gameplay_start.player_endpos.x {
-                gameplay_start.play_inplace = true;
-                anim.state = AnimState::Idle;
-                *sprite = player_anim
-                    .anims
-                    .get(&anim.state.to_string())
-                    .unwrap()
-                    .clone();
-            }
+    if (!gameplay_start.play_inplace || !player_anim.loaded)
+        && let Ok((_, mut player_transform, mut sprite, mut anim)) = player.single_mut()
+    {
+        if anim.state == AnimState::Idle {
+            anim.state = AnimState::Walking;
+            *sprite = player_anim
+                .anims
+                .get(&anim.state.to_string())
+                .unwrap()
+                .clone();
+        }
+        player_transform.translation.x += 200.0 * time.delta_secs();
+        if player_transform.translation.x >= gameplay_start.player_endpos.x {
+            gameplay_start.play_inplace = true;
+            anim.state = AnimState::Idle;
+            *sprite = player_anim
+                .anims
+                .get(&anim.state.to_string())
+                .unwrap()
+                .clone();
         }
     }
 }
@@ -308,30 +308,27 @@ fn change_player_anim(
     player_anim: Res<PlayerAnimation>,
     mut player: Query<(&PlayerDirection, &mut Sprite, &mut AnimationComponent)>,
 ) {
-    if !player_anim.loaded {
-        return;
-    }
-    if let Ok((dir, mut sprite, mut anim)) = player.single_mut() {
-        if let Some(atlas) = &mut sprite.texture_atlas {
-            if atlas.index == anim.last {
-                match *dir {
-                    PlayerDirection::Up | PlayerDirection::Down => {
-                        anim.state = AnimState::Walking;
-                        *sprite = player_anim
-                            .anims
-                            .get(&anim.state.to_string())
-                            .unwrap()
-                            .clone();
-                    }
-                    _ => {
-                        anim.state = AnimState::Idle;
-                        *sprite = player_anim
-                            .anims
-                            .get(&anim.state.to_string())
-                            .unwrap()
-                            .clone();
-                    }
-                }
+    if player_anim.loaded
+        && let Ok((dir, mut sprite, mut anim)) = player.single_mut()
+        && let Some(atlas) = &mut sprite.texture_atlas
+        && atlas.index == anim.last
+    {
+        match *dir {
+            PlayerDirection::Up | PlayerDirection::Down => {
+                anim.state = AnimState::Walking;
+                *sprite = player_anim
+                    .anims
+                    .get(&anim.state.to_string())
+                    .unwrap()
+                    .clone();
+            }
+            _ => {
+                anim.state = AnimState::Idle;
+                *sprite = player_anim
+                    .anims
+                    .get(&anim.state.to_string())
+                    .unwrap()
+                    .clone();
             }
         }
     }
@@ -407,20 +404,20 @@ fn react_to_player_attack_collision(
     mut query: Query<(Entity, &mut PlayerAttack)>,
 ) {
     for event in collision_events.read() {
-        if let CollisionEvent::Started(a, b, flags) = event {
-            if flags.bits() & 0b01 == 0b01 {
-                let attack = if let Ok(result) = query.get_mut(*a) {
-                    Ok(result)
-                } else if let Ok(result) = query.get_mut(*b) {
-                    Ok(result)
-                } else {
-                    Err(())
-                };
-                if let Ok((entity, mut attack)) = attack {
-                    attack.health -= 1;
-                    if attack.health <= 0 {
-                        commands.entity(entity).despawn();
-                    }
+        if let CollisionEvent::Started(a, b, flags) = event
+            && flags.bits() & 0b01 == 0b01
+        {
+            let attack = if let Ok(result) = query.get_mut(*a) {
+                Ok(result)
+            } else if let Ok(result) = query.get_mut(*b) {
+                Ok(result)
+            } else {
+                Err(())
+            };
+            if let Ok((entity, mut attack)) = attack {
+                attack.health -= 1;
+                if attack.health <= 0 {
+                    commands.entity(entity).despawn();
                 }
             }
         }
@@ -434,21 +431,21 @@ fn react_to_player_collision(
     mut query: Query<(Entity, &PlayerDirection)>,
 ) {
     for event in collision_events.read() {
-        if let CollisionEvent::Started(a, b, flags) = event {
-            if flags.bits() & 0b01 == 0b01 {
-                let player = if let Ok(result) = query.get_mut(*a) {
-                    Ok(result)
-                } else if let Ok(result) = query.get_mut(*b) {
-                    Ok(result)
-                } else {
-                    Err(())
-                };
-                if let Ok((_, _)) = player {
-                    player_data.health -= 1;
-                    player_data.timer.reset();
-                    if player_data.health <= 0 {
-                        next_state.set(GameState::GameOver);
-                    }
+        if let CollisionEvent::Started(a, b, flags) = event
+            && flags.bits() & 0b01 == 0b01
+        {
+            let player = if let Ok(result) = query.get_mut(*a) {
+                Ok(result)
+            } else if let Ok(result) = query.get_mut(*b) {
+                Ok(result)
+            } else {
+                Err(())
+            };
+            if let Ok((_, _)) = player {
+                player_data.health -= 1;
+                player_data.timer.reset();
+                if player_data.health <= 0 {
+                    next_state.set(GameState::GameOver);
                 }
             }
         }
