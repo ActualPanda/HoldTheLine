@@ -4,7 +4,6 @@ use bevy::prelude::*;
 pub enum GameState {
     #[default]
     Loading,
-    Waiting,
     MainMenu,
     TransitionToGamePlay,
     GamePlay,
@@ -16,8 +15,7 @@ pub enum GameState {
 impl GameState {
     pub fn transition(&self) -> Self {
         match self {
-            GameState::Loading => GameState::Waiting,
-            GameState::Waiting => GameState::MainMenu,
+            GameState::Loading => GameState::MainMenu,
             GameState::MainMenu => GameState::TransitionToGamePlay,
             GameState::TransitionToGamePlay => GameState::GamePlay,
             GameState::GamePlay => GameState::Pause,

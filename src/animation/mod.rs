@@ -41,6 +41,9 @@ pub struct AnimationList {
     pub loaded_players: bool,
 }
 
+#[derive(Resource, Default)]
+pub struct AnimationHandle(pub Handle<AnimationListAsset>);
+
 impl AnimationList {
     pub fn is_loaded(&self) -> bool {
         self.loaded_enemies && self.loaded_players
@@ -89,29 +92,6 @@ impl ToString for AnimState {
             AnimState::Flashing => "flash".to_string(),
             AnimState::Dead => "dead".to_string(),
         }
-    }
-}
-
-#[derive(Default)]
-pub struct AnimationHandles {
-    handles: HashMap<String, HashMap<String, Sprite>>,
-}
-
-impl AnimationHandles {
-    pub fn new(handles: HashMap<String, HashMap<String, Sprite>>) -> Self {
-        Self { handles }
-    }
-
-    pub fn get_handle(&self, state: AnimState) -> Option<HashMap<String, Sprite>> {
-        if state.should_anim() {
-            Some(self.handles.get(&state.to_string()).unwrap().to_owned())
-        } else {
-            None
-        }
-    }
-
-    pub fn add_handle(&mut self, key: String, sprite: HashMap<String, Sprite>) {
-        self.handles.insert(key, sprite);
     }
 }
 
@@ -178,11 +158,9 @@ impl Plugin for AnimationLoadPlugin {
         .init_resource::<EnemyAnimations>()
         .init_resource::<PlayerAnimation>()
         .init_resource::<ImagesToLoad>()
-        .add_systems(Startup, setup)
-        .add_systems(Update, stop_waiting.run_if(in_state(GameState::Loading)))
         .add_systems(
             Update,
-            wait_for_assets_to_load.run_if(in_state(GameState::Waiting)),
+            wait_for_assets_to_load.run_if(in_state(GameState::Loading)),
         )
         .add_systems(
             Update,
@@ -191,25 +169,8 @@ impl Plugin for AnimationLoadPlugin {
     }
 }
 
-fn setup(mut list: ResMut<AnimationList>, asset_server: Res<AssetServer>) {
-    if list.is_loaded() {
-        return;
-    }
-    list.handle = asset_server.load("sprites/list.animinfo.json");
-}
-
-fn stop_waiting(
-    list: ResMut<AnimationList>,
-    state: Res<State<GameState>>,
-    mut next_state: ResMut<NextState<GameState>>,
-) {
-    if list.is_loaded() {
-        next_state.set(state.transition());
-    }
-}
-
 fn animate_sprite(time: Res<Time>, mut query: Query<(&mut Sprite, &mut AnimationComponent)>) {
-    for (_, mut anim) in &mut query {
+    for (mut sprite, mut anim) in &mut query {
         if anim.state.should_anim() {
             anim.timer.tick(time.delta());
             if anim.state == AnimState::Dying && anim.index == anim.last {
@@ -220,11 +181,13 @@ fn animate_sprite(time: Res<Time>, mut query: Query<(&mut Sprite, &mut Animation
                 continue;
             }
             if anim.timer.just_finished() {
-                anim.index = if anim.index == anim.last {
-                    anim.first
-                } else {
-                    anim.index + 1
-                };
+                if let Some(atlas) = &mut sprite.texture_atlas {
+                    atlas.index = if atlas.index == anim.last {
+                        anim.first
+                    } else {
+                        atlas.index + 1
+                    };
+                }
             }
         }
     }

@@ -5,13 +5,13 @@ use bevy_rapier2d::prelude::*;
 use rand::prelude::*;
 
 use crate::{
+    GameplayStart,
     animation::{
         AnimState, AnimationComponent, AnimationList, AnimationListAsset, EnemyAnimations,
         ImagesToLoad,
     },
     data::state::GameState,
     entities::player::GameStats,
-    GameplayStart,
 };
 
 pub struct EnemySpawnPlugin;
@@ -136,14 +136,8 @@ fn remove_enemies(
 fn react_to_collision(
     mut commands: Commands,
     mut collision_events: MessageReader<CollisionEvent>,
-    // anims: Res<EnemyAnimations>,
-    mut query: Query<(
-        Entity,
-        &Enemy,
-        // &mut Handle<TextureAtlasLayout>,
-        &mut Sprite,
-        &mut AnimationComponent,
-    )>,
+    anims: Res<EnemyAnimations>,
+    mut query: Query<(Entity, &Enemy, &mut Sprite, &mut AnimationComponent)>,
 ) {
     for event in collision_events.read() {
         if let CollisionEvent::Started(a, b, flags) = event {
@@ -156,16 +150,17 @@ fn react_to_collision(
                 } else {
                     Err(())
                 };
-                if let Ok((entity, _, _, mut anim)) = enemy {
+                if let Ok((entity, enemy, mut sprite, mut anim)) = enemy {
                     if !anim.state.is_dying() {
                         anim.state = AnimState::Dying;
                         anim.index = 0;
-                        // *handle = anims
-                        //     .enemies
-                        //     .get(&enemy.name)
-                        //     .unwrap()
-                        //     .get_handle(AnimState::Dying)
-                        //     .unwrap();
+                        *sprite = anims
+                            .enemies
+                            .get(&enemy.name)
+                            .unwrap()
+                            .get(&AnimState::Dying.to_string())
+                            .unwrap()
+                            .clone();
                         commands
                             .entity(entity)
                             .remove::<Collider>()

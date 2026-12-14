@@ -1,15 +1,15 @@
 use std::time::Duration;
 
-use bevy::{asset::LoadedFolder, image::ImageSampler, prelude::*};
+use bevy::{gltf::gltf::json::extensions::asset, image::ImageSampler, prelude::*};
 use bevy_rapier2d::prelude::*;
 
 use crate::{
+    GameplayStart,
     animation::{
-        AnimState, AnimationComponent, AnimationList, AnimationListAsset, ImagesToLoad,
-        PlayerAnimation,
+        AnimState, AnimationComponent, AnimationHandle, AnimationList, AnimationListAsset,
+        ImagesToLoad, PlayerAnimation,
     },
     data::state::GameState,
-    GameplayStart,
 };
 
 #[derive(Resource)]
@@ -93,16 +93,14 @@ impl Plugin for PlayerPlugin {
             .insert_resource(PlayerPhysicsAttached(false))
             .insert_resource(GameStats::default())
             .insert_resource(PlayerData::default())
-            .add_systems(Startup, load_assets)
-            .add_systems(Update, setup)
+            .add_systems(
+                Update,
+                (load_player_animations, setup).run_if(in_state(GameState::Loading)),
+            )
             .add_systems(OnEnter(GameState::GamePlay), spawn_text)
             .add_systems(
                 Update,
                 slide_in_player.run_if(in_state(GameState::TransitionToGamePlay)),
-            )
-            .add_systems(
-                Update,
-                load_player_animations.run_if(in_state(GameState::Loading)),
             )
             .add_systems(Update, add_collisions.run_if(in_state(GameState::GamePlay)))
             .add_systems(
@@ -209,16 +207,6 @@ fn player_dies(
     }
 }
 
-fn load_assets(
-    asset_server: Res<AssetServer>,
-    mut attack_sprite: ResMut<PlayerAttackSprite>,
-    mut images_to_load: ResMut<ImagesToLoad>,
-) {
-    let handle = asset_server.load("sprites/other/player_attack.png");
-    images_to_load.images.push(handle.id());
-    attack_sprite.sprite = handle;
-}
-
 fn setup(
     mut commands: Commands,
     mut player_loaded: ResMut<PlayerLoaded>,
@@ -233,7 +221,7 @@ fn setup(
             .get(&AnimState::Idle.to_string())
             .unwrap()
             .clone(),
-        Transform::from_translation(Vec3::new(-500.0f32, 40.0f32, 0.0f32))
+        Transform::from_translation(Vec3::new(-350.0f32, 40.0f32, 0.0f32))
             .with_scale(Vec3::splat(2.0)),
         AnimationComponent::new(AnimState::Idle),
         PlayerDirection::None,
@@ -469,51 +457,32 @@ fn react_to_player_collision(
 }
 
 fn load_player_animations(
-    mut list: ResMut<AnimationList>,
-    asset_server: Res<AssetServer>,
-    anim_assets: ResMut<Assets<AnimationListAsset>>,
-    mut images_to_load: ResMut<ImagesToLoad>,
+    anim_assets: Res<AnimationHandle>,
+    anim_data: Res<Assets<AnimationListAsset>>,
     mut texture_atlases: ResMut<Assets<TextureAtlasLayout>>,
     mut player_anim: ResMut<PlayerAnimation>,
-    mut textures: ResMut<Assets<Image>>,
+    asset_server: Res<AssetServer>,
 ) {
-    if !asset_server.is_loaded_with_dependencies(&list.handle) {
-        return;
-    }
-    let anim_list = anim_assets.get(&list.handle);
-    let anim_list = anim_list.unwrap();
+    let anim_list = anim_data.get(anim_assets.0.id()).unwrap();
     let player = &anim_list.player;
     for name in player.anim_names.iter() {
-        let mut texture_atlas_builder = TextureAtlasBuilder::default();
-        let texture_handle: Handle<Image> =
+        let image_handle: Handle<Image> =
             asset_server.load(format!("sprites/player/hero_{0}.png", name));
-        images_to_load.images.push(texture_handle.id());
-        let Some(texture) = textures.get(texture_handle.id()) else {
-            warn!(
-                "{} did not resolve to an `Image` asset.",
-                texture_handle.path().unwrap()
-            );
-            continue;
-        };
-        texture_atlas_builder.add_texture(Some(texture_handle.id()), texture);
-
-        let (atlas_layout, _, texture) = texture_atlas_builder.build().unwrap();
-        let texture = textures.add(texture);
-
-        let mut image = textures.get_mut(&texture).unwrap();
-        image.sampler = ImageSampler::nearest();
+        warn!("{}", format!("sprites/player/hero_{0}.png", name));
+        let layout = TextureAtlasLayout::from_grid(UVec2::splat(16), 4, 1, None, None);
+        let texture_atlas_layout = texture_atlases.add(layout);
 
         player_anim.anims.insert(
             name.clone(),
-            Sprite::from_atlas_image(
-                texture,
-                TextureAtlas {
-                    layout: texture_atlases.add(atlas_layout),
+            Sprite {
+                image: image_handle.clone(),
+                texture_atlas: Some(TextureAtlas {
+                    layout: texture_atlas_layout.clone(),
                     index: 1,
-                },
-            ),
+                }),
+                ..default()
+            },
         );
     }
     player_anim.loaded = true;
-    list.loaded_players = true;
 }

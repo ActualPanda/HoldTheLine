@@ -4,8 +4,10 @@ mod animation;
 mod data;
 mod entities;
 
+use crate::animation::AnimationHandle;
 use crate::entities::enemy;
 use animation::{AnimationList, AnimationLoadPlugin};
+use bevy::asset::LoadedFolder;
 use bevy::sprite::Text2dShadow;
 use bevy::{asset::AssetMetaCheck, prelude::*, window::WindowTheme};
 use bevy_rapier2d::prelude::*;
@@ -30,7 +32,7 @@ impl GameplayStart {
 impl Default for GameplayStart {
     fn default() -> Self {
         Self {
-            camera_endpos: Vec3::new(500.0, 0.0, 0.0),
+            camera_endpos: Vec3::new(350.0, 0.0, 0.0),
             player_endpos: Vec3::new(150.0, 0.0, 0.0),
             camera_inplace: false,
             play_inplace: false,
@@ -73,6 +75,7 @@ fn main() {
         ))
         .init_state::<GameState>()
         .add_systems(Startup, setup)
+        .add_systems(Update, check_loaded.run_if(in_state(GameState::Loading)))
         .add_systems(
             Update,
             (main_menu_input).run_if(in_state(GameState::MainMenu)),
@@ -86,6 +89,22 @@ fn main() {
         .run();
 }
 
+#[derive(Resource, Default)]
+struct SpriteFolder(Handle<LoadedFolder>);
+
+fn check_loaded(
+    mut next_state: ResMut<NextState<GameState>>,
+    game_state: Res<State<GameState>>,
+    sprite_folder: Res<SpriteFolder>,
+    mut events: MessageReader<AssetEvent<LoadedFolder>>,
+) {
+    for event in events.read() {
+        if event.is_loaded_with_dependencies(&sprite_folder.0) {
+            next_state.set(game_state.transition());
+        }
+    }
+}
+
 fn remove_text(mut commands: Commands, query: Query<Entity, With<Text>>) {
     for entity in query.iter() {
         commands.entity(entity).despawn();
@@ -93,9 +112,13 @@ fn remove_text(mut commands: Commands, query: Query<Entity, With<Text>>) {
 }
 
 fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+    commands.insert_resource(SpriteFolder(asset_server.load_folder("sprites")));
+    let animation_list = AnimationHandle(asset_server.load("sprites/list.animinfo.json"));
+    commands.insert_resource(animation_list);
+
     commands.spawn((
         Camera2d,
-        Transform::from_translation(Vec3::new(-500.0, 0.0, 100.0)),
+        Transform::from_translation(Vec3::new(-350.0, 0.0, 100.0)),
     ));
 
     let font = asset_server.load("fonts/plop.ttf");
@@ -109,8 +132,8 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
         Text2d::new("Hold The Line"),
         text_font.clone(),
         TextLayout::justify(Justify::Center),
-        Text2dShadow::default(),
-        Transform::from_translation(Vec3::new(-500.0, 200.0, 0.0)),
+        TextColor(Color::linear_rgb(1.0, 1.0, 0.0)),
+        Transform::from_translation(Vec3::new(-350.0, 200.0, 0.0)),
     ));
 
     commands.spawn(Sprite::from_image(asset_server.load("sprites/map/map.png")));
