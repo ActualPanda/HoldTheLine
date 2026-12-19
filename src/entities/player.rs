@@ -91,7 +91,8 @@ impl Plugin for PlayerPlugin {
             .insert_resource(PlayerData::default())
             .add_systems(
                 Update,
-                (load_player_animations, setup).run_if(in_state(GameState::Loading)),
+                (load_player_animations, setup.after(load_player_animations))
+                    .run_if(in_state(GameState::Loading)),
             )
             .add_systems(OnEnter(GameState::GamePlay), spawn_text)
             .add_systems(
@@ -181,27 +182,21 @@ fn update_text(
 fn player_dies(
     mut command: Commands,
     player_anim: Res<PlayerAnimation>,
-    mut player: Query<(
-        Entity,
-        &mut Sprite,
-        &mut AnimationComponent,
-        &PlayerDirection,
-    )>,
+    player: Single<(Entity, &mut Sprite, &mut AnimationComponent), With<PlayerDirection>>,
 ) {
-    if let Ok((entity, mut sprite, mut anim, _)) = player.single_mut() {
-        if matches!(anim.state, AnimState::Walking | AnimState::Idle) {
-            if let Some(atlas) = &mut sprite.texture_atlas {
-                anim.state = AnimState::Dying;
-                atlas.index = 0;
-                *sprite = player_anim
-                    .anims
-                    .get(&anim.state.to_string())
-                    .unwrap()
-                    .clone();
-            }
-        } else if matches!(anim.state, AnimState::Dead) {
-            command.entity(entity).despawn();
+    let (entity, mut sprite, mut anim) = player.into_inner();
+    if matches!(anim.state, AnimState::Walking | AnimState::Idle) {
+        if let Some(atlas) = &mut sprite.texture_atlas {
+            anim.state = AnimState::Dying;
+            atlas.index = 0;
+            *sprite = player_anim
+                .anims
+                .get(&anim.state.to_string())
+                .unwrap()
+                .clone();
         }
+    } else if matches!(anim.state, AnimState::Dead) {
+        command.entity(entity).despawn();
     }
 }
 
@@ -234,19 +229,17 @@ fn setup(
 fn add_collisions(
     mut commands: Commands,
     mut attached: ResMut<PlayerPhysicsAttached>,
-    player: Query<Entity, With<PlayerDirection>>,
+    player: Single<Entity, With<PlayerDirection>>,
 ) {
     if !attached.0 {
-        if let Ok(entity) = player.single() {
-            commands.entity(entity).insert((
-                RigidBody::KinematicPositionBased,
-                Collider::cuboid(6.0, 7.0),
-                Sensor,
-                ActiveCollisionTypes::default() | ActiveCollisionTypes::KINEMATIC_KINEMATIC,
-                ActiveEvents::COLLISION_EVENTS,
-                CollisionGroups::new(Group::GROUP_2, Group::GROUP_1),
-            ));
-        }
+        commands.entity(player.into_inner()).insert((
+            RigidBody::KinematicPositionBased,
+            Collider::cuboid(6.0, 7.0),
+            Sensor,
+            ActiveCollisionTypes::default() | ActiveCollisionTypes::KINEMATIC_KINEMATIC,
+            ActiveEvents::COLLISION_EVENTS,
+            CollisionGroups::new(Group::GROUP_2, Group::GROUP_1),
+        ));
         attached.0 = true;
     }
 }
@@ -255,16 +248,10 @@ fn slide_in_player(
     time: Res<Time>,
     mut gameplay_start: ResMut<GameplayStart>,
     player_anim: Res<PlayerAnimation>,
-    mut player: Query<(
-        &PlayerDirection,
-        &mut Transform,
-        &mut Sprite,
-        &mut AnimationComponent,
-    )>,
+    player: Single<(&mut Transform, &mut Sprite, &mut AnimationComponent), With<PlayerDirection>>,
 ) {
-    if (!gameplay_start.play_inplace || !player_anim.loaded)
-        && let Ok((_, mut player_transform, mut sprite, mut anim)) = player.single_mut()
-    {
+    if !gameplay_start.play_inplace || !player_anim.loaded {
+        let (mut player_transform, mut sprite, mut anim) = player.into_inner();
         if anim.state == AnimState::Idle {
             anim.state = AnimState::Walking;
             *sprite = player_anim
@@ -289,27 +276,26 @@ fn slide_in_player(
 fn move_player(
     time: Res<Time>,
     mut player_data: ResMut<PlayerData>,
-    mut player_pos: Query<(&PlayerDirection, &mut Transform)>,
+    player_pos: Single<(&PlayerDirection, &mut Transform)>,
 ) {
-    if let Ok((dir, mut transform)) = player_pos.single_mut() {
-        match *dir {
-            PlayerDirection::Up => transform.translation.y += 250.0 * time.delta_secs(),
-            PlayerDirection::Down => transform.translation.y -= 250.0 * time.delta_secs(),
-            _ => {}
-        }
-        player_data.timer.tick(time.delta());
-        if player_data.timer.just_finished() {
-            player_data.health = (player_data.health + 1).min(player_data.max_health);
-        }
+    let (dir, mut transform) = player_pos.into_inner();
+    match *dir {
+        PlayerDirection::Up => transform.translation.y += 250.0 * time.delta_secs(),
+        PlayerDirection::Down => transform.translation.y -= 250.0 * time.delta_secs(),
+        _ => {}
+    }
+    player_data.timer.tick(time.delta());
+    if player_data.timer.just_finished() {
+        player_data.health = (player_data.health + 1).min(player_data.max_health);
     }
 }
 
 fn change_player_anim(
     player_anim: Res<PlayerAnimation>,
-    mut player: Query<(&PlayerDirection, &mut Sprite, &mut AnimationComponent)>,
+    player: Single<(&PlayerDirection, &mut Sprite, &mut AnimationComponent)>,
 ) {
+    let (dir, mut sprite, mut anim) = player.into_inner();
     if player_anim.loaded
-        && let Ok((dir, mut sprite, mut anim)) = player.single_mut()
         && let Some(atlas) = &mut sprite.texture_atlas
         && atlas.index == anim.last
     {
@@ -346,37 +332,36 @@ fn handle_input(
     input: Res<ButtonInput<KeyCode>>,
     player_attack: Res<PlayerAttackSprite>,
     mut player_attack_timer: ResMut<PlayerAttackTimer>,
-    mut player: Query<(&mut PlayerDirection, &Transform)>,
+    player: Single<(&mut PlayerDirection, &Transform)>,
 ) {
-    if let Ok((mut dir, transform)) = player.single_mut() {
-        if input.pressed(KeyCode::KeyW) {
-            *dir = PlayerDirection::Up
-        } else if input.pressed(KeyCode::KeyS) {
-            *dir = PlayerDirection::Down
-        } else {
-            *dir = PlayerDirection::None
-        }
+    let (mut dir, transform) = player.into_inner();
+    if input.pressed(KeyCode::KeyW) {
+        *dir = PlayerDirection::Up
+    } else if input.pressed(KeyCode::KeyS) {
+        *dir = PlayerDirection::Down
+    } else {
+        *dir = PlayerDirection::None
+    }
 
-        if input.pressed(KeyCode::Space) && !player_attack_timer.attacked {
-            player_attack_timer.attacked = true;
-            player_attack_timer.timer.reset();
-            commands.spawn((
-                Sprite::from_image(player_attack.0.clone()),
-                Transform::from_translation(Vec3::new(
-                    transform.translation.x + 5.0,
-                    transform.translation.y,
-                    0.0,
-                )),
-                Visibility::Visible,
-                PlayerAttack::default(),
-                RigidBody::KinematicPositionBased,
-                Collider::capsule_y(10.0, 6.0),
-                Sensor,
-                ActiveEvents::COLLISION_EVENTS,
-                ActiveCollisionTypes::default() | ActiveCollisionTypes::KINEMATIC_KINEMATIC,
-                CollisionGroups::new(Group::GROUP_2, Group::GROUP_1),
-            ));
-        }
+    if input.pressed(KeyCode::Space) && !player_attack_timer.attacked {
+        player_attack_timer.attacked = true;
+        player_attack_timer.timer.reset();
+        commands.spawn((
+            Sprite::from_image(player_attack.0.clone()),
+            Transform::from_translation(Vec3::new(
+                transform.translation.x + 5.0,
+                transform.translation.y,
+                0.0,
+            )),
+            Visibility::Visible,
+            PlayerAttack::default(),
+            RigidBody::KinematicPositionBased,
+            Collider::capsule_y(10.0, 6.0),
+            Sensor,
+            ActiveEvents::COLLISION_EVENTS,
+            ActiveCollisionTypes::default() | ActiveCollisionTypes::KINEMATIC_KINEMATIC,
+            CollisionGroups::new(Group::GROUP_2, Group::GROUP_1),
+        ));
     }
 }
 
