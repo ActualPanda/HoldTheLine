@@ -28,16 +28,12 @@ impl Default for PlayerData {
     }
 }
 
-#[derive(Component)]
+#[derive(Component, Default)]
 enum PlayerDirection {
+    #[default]
+    None,
     Up,
     Down,
-    None,
-}
-
-#[derive(Resource, Default)]
-struct PlayerLoaded {
-    pub loaded: bool,
 }
 
 #[derive(Resource)]
@@ -81,6 +77,10 @@ pub struct GameStats {
     pub villagers_lost: i32,
     pub entites_spawned: i32,
 }
+
+#[derive(Component, Default)]
+#[require(Sprite, Transform, AnimationComponent, PlayerDirection)]
+pub struct Player;
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
@@ -138,30 +138,11 @@ fn player_dies(
     }
 }
 
-fn setup(
-    mut commands: Commands,
-    mut player_loaded: ResMut<PlayerLoaded>,
-    player_anim: Res<PlayerAnimation>,
-    asset_server: Res<AssetServer>,
-) {
-    if player_loaded.loaded || !player_anim.loaded {
-        return;
-    }
-    commands.spawn((
-        player_anim
-            .anims
-            .get(&AnimState::Idle.to_string())
-            .unwrap()
-            .clone(),
-        Transform::from_translation(Vec3::new(-350.0f32, 40.0f32, 0.0f32))
-            .with_scale(Vec3::splat(2.0)),
-        AnimationComponent::new(AnimState::Idle),
-        PlayerDirection::None,
-    ));
+fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+    commands.spawn(Player);
     commands.spawn(PlayerAttackSprite(
         asset_server.load("sprites/other/player_attack.png"),
     ));
-    player_loaded.loaded = true;
 }
 
 fn add_collisions(
