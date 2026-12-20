@@ -67,17 +67,13 @@ fn main() {
             EnemySpawnPlugin,
             AnimationLoadPlugin,
         ))
-        .add_plugins((
-            RapierPhysicsPlugin::<NoUserData>::pixels_per_meter(100.0),
-            #[cfg(debug_assertions)]
-            RapierDebugRenderPlugin::default(),
-        ))
+        .add_plugins(RapierPhysicsPlugin::<NoUserData>::pixels_per_meter(100.0))
         .init_state::<GameState>()
         .add_systems(Startup, setup)
         .add_systems(Update, check_loaded.run_if(in_state(GameState::Loading)))
         .add_systems(
             Update,
-            (main_menu_input).run_if(in_state(GameState::MainMenu)),
+            main_menu_input.run_if(in_state(GameState::MainMenu)),
         )
         .add_systems(OnExit(GameState::MainMenu), remove_text)
         .add_systems(
