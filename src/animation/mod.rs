@@ -102,15 +102,6 @@ pub struct AnimationComponent {
     pub state: AnimState,
 }
 
-impl AnimationComponent {
-    pub fn new(state: AnimState) -> Self {
-        Self {
-            state,
-            ..Default::default()
-        }
-    }
-}
-
 impl Default for AnimationComponent {
     fn default() -> Self {
         Self {

@@ -67,9 +67,6 @@ pub struct PlayerAttackSprite(Handle<Image>);
 
 pub struct PlayerPlugin;
 
-#[derive(Resource)]
-pub struct PlayerPhysicsAttached(bool);
-
 #[derive(Resource, Default)]
 pub struct GameStats {
     /// TODO: add villagers save modifer
@@ -89,10 +86,13 @@ impl Plugin for PlayerPlugin {
             .insert_resource(PlayerData::default())
             .add_systems(
                 Update,
-                (load_player_animations, setup.after(load_player_animations))
-                    .run_if(in_state(GameState::Loading)),
+                (load_player_animations, setup, setup_player)
+                    .run_if(
+                        resource_exists::<AnimationHandle>
+                            .and_then(in_state(GameState::Loading).and_then(run_once)),
+                    )
+                    .chain(),
             )
-            .add_systems(OnEnter(GameState::GamePlay), spawn_text)
             .add_systems(
                 Update,
                 slide_in_player.run_if(in_state(GameState::TransitionToGamePlay)),
@@ -143,22 +143,29 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     ));
 }
 
-fn add_collisions(
-    mut commands: Commands,
-    mut attached: ResMut<PlayerPhysicsAttached>,
-    player: Single<Entity, With<PlayerDirection>>,
+fn setup_player(
+    player_anim: Res<PlayerAnimation>,
+    player: Single<(&mut Sprite, &mut Transform), With<Player>>,
 ) {
-    if !attached.0 {
-        commands.entity(player.into_inner()).insert((
-            RigidBody::KinematicPositionBased,
-            Collider::cuboid(6.0, 7.0),
-            Sensor,
-            ActiveCollisionTypes::default() | ActiveCollisionTypes::KINEMATIC_KINEMATIC,
-            ActiveEvents::COLLISION_EVENTS,
-            CollisionGroups::new(Group::GROUP_2, Group::GROUP_1),
-        ));
-        attached.0 = true;
-    }
+    let (mut sprite, mut transform) = player.into_inner();
+    *sprite = player_anim
+        .anims
+        .get(&AnimState::Idle.to_string())
+        .unwrap()
+        .clone();
+    *transform =
+        Transform::from_translation(Vec3::new(-350.0, 40.0, 0.0)).with_scale(Vec3::splat(2.0));
+}
+
+fn add_collisions(mut commands: Commands, player: Single<Entity, With<PlayerDirection>>) {
+    commands.entity(player.into_inner()).insert((
+        RigidBody::KinematicPositionBased,
+        Collider::cuboid(6.0, 7.0),
+        Sensor,
+        ActiveCollisionTypes::default() | ActiveCollisionTypes::KINEMATIC_KINEMATIC,
+        ActiveEvents::COLLISION_EVENTS,
+        CollisionGroups::new(Group::GROUP_2, Group::GROUP_1),
+    ));
 }
 
 fn slide_in_player(
@@ -393,5 +400,4 @@ fn load_player_animations(
             },
         );
     }
-    player_anim.loaded = true;
 }

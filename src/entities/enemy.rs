@@ -60,7 +60,10 @@ impl Plugin for EnemySpawnPlugin {
             )
             .add_systems(
                 Update,
-                load_enemy_animations.run_if(in_state(GameState::Loading)),
+                load_enemy_animations.run_if(
+                    resource_exists::<AnimationHandle>
+                        .and_then(in_state(GameState::Loading).and_then(run_once)),
+                ),
             );
     }
 }
