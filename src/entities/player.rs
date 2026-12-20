@@ -84,9 +84,7 @@ pub struct Player;
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<PlayerLoaded>()
-            .insert_resource(PlayerAttackTimer::default())
-            .insert_resource(PlayerPhysicsAttached(false))
+        app.insert_resource(PlayerAttackTimer::default())
             .insert_resource(GameStats::default())
             .insert_resource(PlayerData::default())
             .add_systems(
