@@ -110,73 +110,11 @@ impl Plugin for PlayerPlugin {
                     tick_attack_timer,
                     react_to_player_attack_collision,
                     react_to_player_collision,
-                    update_text,
                 )
                     .run_if(in_state(GameState::GamePlay)),
             )
             .add_systems(Update, player_dies.run_if(in_state(GameState::GameOver)));
     }
-}
-
-#[derive(Component, Default)]
-struct EntitiesText;
-
-fn spawn_text(
-    mut _commands: Commands,
-    _asset_server: Res<AssetServer>,
-    _player_data: Res<PlayerData>,
-) {
-    // commands.spawn((
-    //     TextBundle {
-    //         text: Text::from_sections([
-    //             TextSection {
-    //                 value: format!("Entities Spawned: {}", 0),
-    //                 style: TextStyle {
-    //                     font: asset_server.load("fonts/plop.ttf"),
-    //                     font_size: 25.0,
-    //                     color: Color::WHITE,
-    //                 },
-    //             },
-    //             TextSection {
-    //                 value: format!("Player Life: {}", player_data.health),
-    //                 style: TextStyle {
-    //                     font: asset_server.load("fonts/plop.ttf"),
-    //                     font_size: 25.0,
-    //                     color: Color::WHITE,
-    //                 },
-    //             },
-    //         ]),
-    //         ..default()
-    //     },
-    //     EntitiesText,
-    // ));
-}
-
-fn update_text(
-    _asset_server: Res<AssetServer>,
-    _player_data: Res<PlayerData>,
-    mut _query: Query<(&mut Text, &EntitiesText)>,
-) {
-    // for (mut text, _) in &mut query {
-    //     *text = Text::from_sections([
-    //         TextSection {
-    //             value: format!("Entities Spawned: {}", 0),
-    //             style: TextStyle {
-    //                 font: asset_server.load("fonts/plop.ttf"),
-    //                 font_size: 25.0,
-    //                 color: Color::WHITE,
-    //             },
-    //         },
-    //         TextSection {
-    //             value: format!("Player Life: {}", player_data.health),
-    //             style: TextStyle {
-    //                 font: asset_server.load("fonts/plop.ttf"),
-    //                 font_size: 25.0,
-    //                 color: Color::WHITE,
-    //             },
-    //         },
-    //     ]);
-    // }
 }
 
 fn player_dies(
