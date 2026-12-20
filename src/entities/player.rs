@@ -97,7 +97,7 @@ impl Plugin for PlayerPlugin {
                 Update,
                 slide_in_player.run_if(in_state(GameState::TransitionToGamePlay)),
             )
-            .add_systems(Update, add_collisions.run_if(in_state(GameState::GamePlay)))
+            .add_systems(OnEnter(GameState::GamePlay), add_collisions)
             .add_systems(
                 Update,
                 (
