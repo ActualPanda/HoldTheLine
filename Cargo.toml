@@ -24,7 +24,7 @@ opt-level = 1
 opt-level = 3
 
 [dependencies]
-bevy = "0.20.1"
+bevy = { version = "0.20.1", features = ["dynamic_linking"] }
 bevy_rapier2d = { version = "0.37.0", features = ["parallel"] }
 bevy_common_assets = { version = "0.18.0", features = ["json"] }
 rand = "0.10.5"
